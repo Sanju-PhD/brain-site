@@ -71,7 +71,7 @@
             <li>Mattias Heinrich — "Deformable Image Registration" (YouTube) <span class="badge badge-done">done</span></li>
             <li>Coursera — AI for Medical Imaging (deeplearning.ai) <span class="badge badge-pending">pending</span></li>
             <li>Bajcsy &amp; Kovacic (1989) — elastic registration, foundational paper <span class="badge badge-next">next</span></li>
-            <li>Avants et al. (2008) — SyN registration, ANTs framework <span class="badge badge-pending">pending</span></li>
+            <li>Avants et al. (2008) — SyN registration, ANTs framework <span class="badge badge-ongoing">ongoing</span></li>
             <li>Balakrishnan et al. (2019) — VoxelMorph paper <span class="badge badge-done">done</span></li>
           </ul>
         </div>
@@ -170,24 +170,97 @@
         <p>No, its only red heering.</p>
       </div>  
 
+      <div class="concept-block">
+        <h4>5. FNIRT vs ANTs (SyN) — what "non-linear" is hiding</h4>
+        <p>
+        I don't know if I am that slow to understand things or it is actually something difficult to understand. I have been reading about the image registration for a while now and I am still not able to understand the concepts. 
+        My supervisor asked me to tell the difference between the FNIRT and ANTs (SyN) registration methods, majorly how exactly are they different and what cost functions they use.  
+        So, this is exactly where I started reading about. Three really amazing sources I found are:
+        <ul>
+          <li>Advanced Normalization Tools (ANTS)  Release 2.x. (My Zotero library)</li>
+          <li>Non-linear registration, aka Spatial normalisation FMRIB technical report TR07JA2. Highly technical, but worth the read </li>
+          <li>Avants et al. 2008 (Symmetric diffeomorphic image registration with cross-correlation, Med Image Anal).</li>
+        </ul>  
+        You know... no matter how claude or other sources help us out, but there is no substitute for reading the fundamentals.
+        So, anyways as I was saying... FNIRT VS ANTs.
 
-    <h2>Stage 3- Loss functions</h2>  
- 
-    <div class="concept-block">
-      <h4>1. I already knew <em>why</em> the displacement field needs regularization (see Stage 2). Here's what that actually looks like in code.</h4>
-      <p>Back in Stage 2 I wrote that L_reg = ‖∇φ‖² penalizes large spatial derivatives in the displacement field, to stop neighbouring pixels from being yanked in wildly different directions. Today I finally implemented that, instead of just describing it.</p>
-      <p>For a dense, non-linear, per-voxel displacement field of shape <code>[1, 3, D, H, W]</code>, the gradient penalty is just this: take the difference between each voxel's displacement and its neighbour's displacement, along each axis (D, H, W), square it, and average. In code that's three tensor slices subtracted from three shifted versions of themselves — one per spatial axis — squared and averaged together.</p>
-      <p>There's a real trade-off knob here. Too little regularisation weight and the field folds on itself — physically impossible deformation, tissue tearing. Too much, and the field barely moves at all, and you're back to looking almost affine. I'm still tuning this by trial and error — feels like the natural next entry once I've got a more principled way to pick it rather than guessing.</p>
-      <pre><code class="language-python">
-def smoothness_loss(field):
-    # simple L2 gradient penalty to stop the field folding on itself
-    dz = field[:, :, 1:, :, :] - field[:, :, :-1, :, :]
-    dy = field[:, :, :, 1:, :] - field[:, :, :, :-1, :]
-    dx = field[:, :, :, :, 1:] - field[:, :, :, :, :-1]
-    return (dz**2).mean() + (dy**2).mean() + (dx**2).mean()
-      </code></pre>
-      <div class="math-note">Regularisation isn't just a term in an equation — it's a literal difference between a voxel and its neighbour, squared and averaged. Turn the weight up or down and you can watch the field go from "rubber sheet" to "rigid" in real time.</div>
-    </div>
+        Yeah, FNIRT uses SSD as the cost function given as:
+        <pre><code class="language-python">
+        cost = SSD(ref, warped in) + λ · regularisation(warp)
+        </code></pre>
+        where λ is the regularisation weight.
+        <ul>
+        <li>FNIRT models an intensity mapping between the reference and the moving image, and uses a cubic B-spline free-form deformation (FFD) to model the warp. It uses Gauss-Newton optimization to minimize the cost function. 
+        </li>
+
+        <li>The regularization term is based on membrane energy or bending energy, which penalizes large changes in the displacement field. Which is why I can't just use label maps or segmentation maps.
+        </li>
+        
+        <li>This regularization energy is weighted by λ, which is a hyperparameter that controls the trade-off between similarity and smoothness. A higher λ will result in a smoother warp, but may sacrifice some similarity, while a lower λ will allow for more flexibility in the warp, but may result in less smoothness.
+        </li>
+
+        <li>
+        Warp model: cubic B-splines with knot spacing set by --warpres. --jacrange bounds the Jacobian determinant to keep the warp from folding.
+        </li>
+
+        <li>Optimiser: Levenberg-Marquardt or scaled conjugate gradient (--minmet), using a Gauss-Newton-style Hessian approximation (--numprec controls its precision).
+        Step schedule: coarse to fine. Each level takes one entry from --subsamp, --infwhm, --reffwhm, --miter (and often --warpres), so --subsamp=4,2,1,1 means four levels.
+        </li>
+
+        </ul>
+        From 3rd reference, it is shown that The default "antsRegistrationSyN.sh" uses MI for the linear stages and CC (radius 4) for SyN.
+        </p>
+
+        <p>
+          Then comes a common mistake that I sort of have a habit of doing. Comparing apples with oranges. I was comparing the performance of both methods. But forgot to decide by what metric? 
+          Is it cost function to cost function? 
+          Is it linear to linear?
+          Non-linear to non-linear?
+          Finally I started with the simplest one; and that is... FLIRT with Ants linear. Here are the commands.
+          <pre><code class="language-python">
+            # ANTs "t -a" is for affine, "t -r" is for rigid, and "t -s" is for SyN (non-linear)
+            antsRegistrationSyN.sh -d 3 \
+                -f  BCI-DNI_brain.nii.gz \
+                -m  117112_T1w_acpc_dc_restore_brain.nii.gz \
+                -o 117112_to_schaefer -t a
+            # FLIRT command
+            flirt -in 117112_T1w_acpc_dc_restore_brain.nii.gz \
+                -ref BCI-DNI_brain.nii.gz \
+                -out 117112_to_schaefer_flirt.nii.gz \
+                -omat 117112_to_schaefer_flirt.mat
+          </code></pre>
+          Well... two days back I ran "antsRegistrationSyN.sh" on BCI-DNI as template and T1w subject (from HCP 2015) image. It didn't take long for linear registration with affine+rigid transformation, but as  put it for SyN (defomable), the havoc begins. I missed "t -a" at the end of command and then, it took forever in non-linear stage. I was like "what the hell is going on, why is it taking so long (more than an hour)", and that's when I had to kill the process.
+        </p>  
+        <p>
+          Not only that, since I had run flirt and fnirt on different subjects, I need to re-run flirt and fnirt on the same subject as ANTs. So, then I ran flirt, which didn't take long. Then comes fnirt. And oh my god...how similar is this hell as Ants non-linear.
+
+        </p>
+        <h4> BONUS:
+           To see the difference between 2 images using fslhd command side by side with only differing values </h4>
+        <code>diff -y -W 160 <(fslhd $/home/sys03/BrainSuite23a/svreg/BCI-DNI_brain_atlas/BCI-DNI_brain.nii.gz) <(fslhd $/home/sys03/Sanju/PARA/Datasets/2.Brain/forSanju/117122_T1w_acpc_dc_restore_brain.nii.gz)</code>
+        <p>
+          
+      </div>
+
+      <h2>Stage 3- Loss functions</h2>  
+  
+      <div class="concept-block">
+        <h4>1. I already knew <em>why</em> the displacement field needs regularization (see Stage 2). Here's what that actually looks like in code.</h4>
+        <p>Back in Stage 2 I wrote that L_reg = ‖∇φ‖² penalizes large spatial derivatives in the displacement field, to stop neighbouring pixels from being yanked in wildly different directions. Today I finally implemented that, instead of just describing it.</p>
+        <p>For a dense, non-linear, per-voxel displacement field of shape <code>[1, 3, D, H, W]</code>, the gradient penalty is just this: take the difference between each voxel's displacement and its neighbour's displacement, along each axis (D, H, W), square it, and average. In code that's three tensor slices subtracted from three shifted versions of themselves — one per spatial axis — squared and averaged together.</p>
+        <p>There's a real trade-off knob here. Too little regularisation weight and the field folds on itself — physically impossible deformation, tissue tearing. Too much, and the field barely moves at all, and you're back to looking almost affine. I'm still tuning this by trial and error — feels like the natural next entry once I've got a more principled way to pick it rather than guessing.</p>
+        <pre><code class="language-python">
+  def smoothness_loss(field):
+      # simple L2 gradient penalty to stop the field folding on itself
+      dz = field[:, :, 1:, :, :] - field[:, :, :-1, :, :]
+      dy = field[:, :, :, 1:, :] - field[:, :, :, :-1, :]
+      dx = field[:, :, :, :, 1:] - field[:, :, :, :, :-1]
+      return (dz**2).mean() + (dy**2).mean() + (dx**2).mean()
+
+        </code></pre>
+        <div class="math-note">Regularisation isn't just a term in an equation — it's a literal difference between a voxel and its neighbour, squared and averaged. Turn the weight up or down and you can watch the field go from "rubber sheet" to "rigid" in real time.
+        </div>
+      </div>
 
     <h2>Stage 4- Boundary losses</h2>
 

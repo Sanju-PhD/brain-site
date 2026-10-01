@@ -34,10 +34,11 @@ h3 {
 }
 
 ul {
-    max-width: 600px;
+    max-width: 800px;
     margin: 1% auto;
     color: #14171a;
     font-family: Libre Baskerville, serif;
+    font-size: 0.80rem;
     text-align: left;
     line-height: 1.5;
 }
@@ -47,7 +48,7 @@ ul {
   color: #14171a;
   line-height: 1.75;
   margin: 0.5rem 0 1rem 0;
-  max-width: 700px;
+  max-width: 800px;
 }
 
 a {
@@ -415,8 +416,9 @@ footer {
       font-family: 'Courier New', monospace;
       font-size: 0.92rem;
       background: #f7f5f0;
-      border-radius: 2px;
+      border-radius: 1%;
       color: #444;
+     
     }
 
     .code h2 {

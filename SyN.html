@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instance-Optimized Registration Roadmap — Brain_HCP</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-sub">Research Log · Brain_HCP</div>
+  <h1 class="hero-title">From SyN Baseline<br>to Instance-Optimized Registration</h1>
+  <p class="hero-desc">A working roadmap for testing where classical diffeomorphic registration breaks on individual anatomy — and what that means for a learned loss function.</p>
+  <a class="hero-btn" href="#roadmap">See the roadmap</a>
+</header>
+
+<nav>
+  <a href="#prereqs">Prerequisites</a>
+  <a href="#roadmap">Roadmap</a>
+  <a href="#sota">SOTA</a>
+  <a href="#tracking">Tracking</a>
+  <a href="#fundamentals">Fundamentals</a>
+  <a href="#repo">Repo</a>
+  <a href="#tips">Tips</a>
+</nav>
+
+<section id="prereqs" class="garden-section">
+  <h2>Before running SyN</h2>
+  <p>Building on the existing <code class="code">Brain_HCP</code> infrastructure — FSL FIRST, Harvard-Oxford labels, HCP T1w data already prepped.</p>
+  <ul>
+    <li><strong>ANTs installed</strong> (<code class="code">antsRegistrationSyN.sh</code>, or <code class="code">antsRegistration</code> for finer control) on the AI Lab server — SyN is CPU-bound and parallelizes well across subjects there.</li>
+    <li><strong>Brain-extracted, bias-corrected T1w images</strong> — the existing <code class="code">*_acpc_dc_restore_brain.nii.gz</code> outputs are exactly the right input.</li>
+    <li><strong>A target-space decision:</strong> MNI152 versus a study-specific unbiased template built from a subset of subjects via <code class="code">antsMultivariateTemplateConstruction2.sh</code>. Registering everyone to a generic MNI template risks baking in the same averaging bias the thesis is investigating — worth running both and comparing.</li>
+    <li><strong>Validation labels:</strong> FIRST subcortical segmentations or Harvard-Oxford, focused on structures with known high inter-subject variability — hippocampus, amygdala.</li>
+    <li><strong>Similarity metric:</strong> cross-correlation (CC), the SyN default for mono-modal T1–T1. No need for mutual information until multimodal work.</li>
+    <li><strong>Compute budget:</strong> 20–60+ minutes per subject pair. Pilot on 10–20 subjects before running the full HCP cohort.</li>
+    <li><strong>A pre-registered evaluation plan</strong> — Dice, Jacobian determinant, folding % — decided before anything runs, to avoid cherry-picking after the fact.</li>
+  </ul>
+</section>
+
+<section id="roadmap" class="garden-section">
+  <h2>Roadmap in chunks</h2>
+  <div class="roadmap">
+
+    <div class="roadmap-stage">
+      <div class="stage-label"><strong>Stage 1</strong><span>Setup</span></div>
+      <div class="stage-line done"></div>
+      <div class="stage-content">
+        <h3>Environment &amp; template setup <span class="badge badge-done">done</span></h3>
+        <p>Install and verify ANTs on the AI Lab server. Decide MNI152 vs. a self-built unbiased template; if building one, run <code class="code">antsMultivariateTemplateConstruction2.sh</code> on a pilot subset of ~15–20 HCP subjects.</p>
+      </div>
+    </div>
+
+    <div class="roadmap-stage">
+      <div class="stage-label"><strong>Stage 2</strong><span>Pilot</span></div>
+      <div class="stage-line done"></div>
+      <div class="stage-content">
+        <h3>Vanilla SyN pilot run <span class="badge badge-done">done</span></h3>
+        <p>Run <code class="code">antsRegistrationSyN.sh</code> with default parameters on 10–20 subject pairs. No tuning yet — the goal is stock behavior, not an early bias toward preferred settings.</p>
+      </div>
+    </div>
+
+    <div class="roadmap-stage">
+      <div class="stage-label"><strong>Stage 3</strong><span>Baseline</span></div>
+      <div class="stage-line active"></div>
+      <div class="stage-content">
+        <h3>Quantitative baseline evaluation <span class="badge badge-next">in progress</span></h3>
+        <p>Dice on subcortical labels (hippocampus, amygdala, thalamus), Jacobian determinant maps (mean, % negative/folding), and runtime per subject — logged per-subject, not just as cohort means.</p>
+      </div>
+    </div>
+
+    <div class="roadmap-stage">
+      <div class="stage-label"><strong>Stage 4</strong><span>Stress test</span></div>
+      <div class="stage-line"></div>
+      <div class="stage-content">
+        <h3>Individual-variability stress test <span class="badge badge-pending">pending</span></h3>
+        <p>Deliberately pick anatomical outliers — large ventricles, atypical sulcal patterns, older vs. younger HCP subjects — and rerun. This is the step that actually tests the thesis: where does SyN's averaging assumption break?</p>
+      </div>
+    </div>
+
+    <div class="roadmap-stage">
+      <div class="stage-label"><strong>Stage 5</strong><span>Sensitivity</span></div>
+      <div class="stage-line"></div>
+      <div class="stage-content">
+        <h3>Hyperparameter sensitivity sweep <span class="badge badge-pending">pending</span></h3>
+        <p>Vary gradient step size, update-field Gaussian variance, and multi-resolution schedule to see how brittle the baseline is — which tells you what a learned method would need to be robust to.</p>
+      </div>
+    </div>
+
+    <div class="roadmap-stage">
+      <div class="stage-label"><strong>Stage 6</strong><span>Synthesis</span></div>
+      <div class="stage-line"></div>
+      <div class="stage-content">
+        <h3>Synthesize failure modes into a design brief <span class="badge badge-pending">pending</span></h3>
+        <p>Write up, in plain terms, exactly which anatomical regions and subject types SyN under-serves and why. This document — not vibes — becomes the spec for the loss function.</p>
+      </div>
+    </div>
+
+    <div class="roadmap-stage">
+      <div class="stage-label"><strong>Stage 7</strong><span>Prototype</span></div>
+      <div class="stage-line"></div>
+      <div class="stage-content">
+        <h3>Prototype loss function v0 in PyTorch <span class="badge badge-pending">pending</span></h3>
+        <p>Using the existing two-stage affine+deformable pipeline, implement a first-pass loss term that directly targets the identified failure mode — not a generic Dice+diffusion+Jacobian combo lifted from a paper.</p>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="open-question">
+    <p>Where exactly does SyN's averaging assumption break down across individual anatomy — and can a learned loss be built to target that failure mode directly, instead of a generic multi-term objective?</p>
+  </div>
+</section>
+
+<section id="sota" class="garden-section">
+  <h2>SOTA landscape — building on top of, not from zero</h2>
+  <ul class="resource-list">
+    <li><strong>ANTs SyN</strong> (Avants et al., 2008) — still the diffeomorphic gold standard every learned method is benchmarked against.</li>
+    <li><strong>VoxelMorph</strong> — the original learning-based registration framework; fast, but task- and dataset-specific.</li>
+    <li><strong>SynthMorph</strong> — contrast-agnostic registration trained without real acquired images at all.</li>
+    <li><strong>uniGradICON</strong> — the foundation-model framing closest to the "build on top of" plan; its own authors use instance-specific fine-tuning of the network per image pair on top of the generalist model.</li>
+    <li><strong>MultiGradICON</strong> — extends the same foundation-model idea to multimodal registration.</li>
+    <li><strong>Instance-optimization-on-frozen-backbone work</strong> (2026 Springer paper on adapting frozen mono-modal backbones via contrast-agnostic instance optimization) — close to the exact niche: a frozen foundation encoder with subject-specific refinement on top.</li>
+    <li><strong>Deep equilibrium models bridging classical and learned registration</strong> (Zhang, Zhao &amp; Tao, 2025) — directly aims to unify SyN-style iteration with learned components.</li>
+    <li><strong>LUMIR challenge overview</strong> — "Beyond the LUMIR challenge: the pathway to foundational registration models," a useful survey of the whole landscape.</li>
+  </ul>
+</section>
+
+<section id="tracking" class="garden-section">
+  <h2>Experiment tracking</h2>
+  <p>Self-hosted, given the AI Lab server is already managed directly and the data is medical imaging.</p>
+  <ul class="resource-list">
+    <li><strong>MLflow</strong> (self-hosted) — params, metrics, and artifacts (deformation-field visualizations, Jacobian maps) per run, with full data control.</li>
+    <li><strong>Weights &amp; Biases</strong> — an alternative with nicer dashboards, if a cloud dependency is acceptable; free academic tier available.</li>
+    <li><strong>DVC</strong> alongside either — git tracks code, DVC tracks data/model artifact versions, so a commit and a dataset state stay reproducibly paired.</li>
+    <li><strong>A lightweight markdown lab notebook</strong> per experiment batch (date, hypothesis, params, result summary, MLflow run ID) — the connective tissue between the numbers and the conclusions.</li>
+  </ul>
+</section>
+
+<section id="fundamentals" class="qna-section">
+  <h2>Mastering fundamentals instead of black-boxing SyN</h2>
+  <div class="concept-block">
+    <h4>Re-derive the energy functional</h4>
+    <p>Read the original Avants 2008 SyN paper and re-derive the energy functional by hand rather than trusting the ANTs documentation.</p>
+  </div>
+  <div class="concept-block">
+    <h4>Why velocity fields, not displacement fields</h4>
+    <p>Understand why velocity fields — not direct displacement fields — guarantee diffeomorphism. This is the LDDMM lineage underneath SyN.</p>
+    <div class="math-note">Displacement fields can fold; integrating a smooth velocity field over time cannot.</div>
+  </div>
+  <div class="concept-block">
+    <h4>Implement a toy registration first</h4>
+    <p>Before touching ANTs as a black box, implement a toy 2D gradient-descent registration on synthetic images. Non-negotiable if the goal is eventually modifying a loss function, not just calling library functions with different arguments.</p>
+  </div>
+</section>
+
+<section id="repo" class="garden-section">
+  <h2>GitHub repo structure</h2>
+  <p>Building on the existing <code class="code">Sanju-PhD/Brain_HCP</code> repository:</p>
+  <div class="code">
+    <pre>
+Brain_HCP/
+└── baselines/
+    └── syn/
+        ├── scripts/
+        │   ├── run_syn.sh
+        │   └── build_template.sh
+        ├── eval/
+        │   └── compute_metrics.py
+        └── results/          # per-subject CSVs only — NIfTI data
+                               # stays out of git, tracked via DVC
+    </pre>
+  </div>
+  <ul>
+    <li>Keep the classical baseline (<code class="code">baselines/syn/</code>) cleanly separate from the PyTorch two-stage pipeline — different lineages of the same investigation.</li>
+    <li>One purposeful commit per experimental change, referencing the MLflow/W&amp;B run ID in the commit message so code state and result stay linkable.</li>
+    <li>Tag milestones (<code class="code">v0.1-syn-baseline</code>, <code class="code">v0.2-outlier-analysis</code>) so the state of the world at each phase is findable without archaeology.</li>
+    <li>Update the README incrementally with a running "Findings" section — half a thesis chapter draft, for free.</li>
+  </ul>
+</section>
+
+<section id="tips" class="garden-section">
+  <h2>Research tips worth insisting on</h2>
+  <ul>
+    <li><strong>Visualize before trusting a metric.</strong> A cohort-mean Dice score can look great while hiding exactly the individual-outlier failures the thesis is about. Manually inspect deformation fields and Jacobian maps for a handful of subjects every run.</li>
+    <li><strong>Keep an "outlier folder."</strong> Subjects that misbehave are data, not noise — they're the evidence for the whole research angle.</li>
+    <li><strong>Freeze and log exact parameters per experiment.</strong> "It worked better this time" with no record of what changed is how six months disappear.</li>
+    <li><strong>Write the observation the same day the experiment runs.</strong> Research memory decays fast; the "why did I try this" context is gone in a week.</li>
+    <li><strong>Time-box the exploration phase.</strong> "Understanding SOTA" can expand to eat a whole semester — going straight to SyN implementation instead of reading fifty more papers keeps that discipline.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>Brain_HCP — registration research log</p>
+</footer>
+
+</body>
+</html>
