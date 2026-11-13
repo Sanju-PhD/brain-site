@@ -242,6 +242,84 @@
           
       </div>
 
+  <div class="garden-section">
+  
+    <h2>Deforming a boudary: Random Walker</h2>
+  
+      <div class="concept-block">
+        <h4>1. The core idea</h4>
+         <p>It took me relly long to understand the random walker algorithm. I read the original paper by Grady (2006) and then I read the Doyle & Snell (1984) book on random walks and electric networks. I also read the scikit-image documentation on the random walker algorithm then I had to read scipy documentation on the sparse linear solvers used in the random walker algorithm.
+        </p>
+
+        <p>
+        Honestly, things are not crystal clear but enough to get me startd. I need to dig into the fundamentals, which I did via 3B1B. The crux is to freeze some of the points and set some of them free around which the random walker will move. The frozen points are called seeds and the free spirited points are called unlabeled pixels. The random walker will move around the unlabeled free-spirited pixels and will try to reach the seeds. The probability of reaching a seed is calculated based on the edge weights between the pixels.
+        <p>Edge weights between neighbouring pixels i and j are given as  w<sub>ij</sub> = exp(−β(g<sub>i</sub> − g<sub>j</sub>)²), where g is intensity. A big intensity jump gives a tiny weight, so crossing it is expensive. β controls how sharply edges are penalised.</p>
+        <div class="math-note">Seeds + edge-weighted graph → per-pixel probability of reaching each seed first.</div>
+         The random walker will tend to stay inside a region and boundaries form where it can't easily cross.
+      </div>
+
+      <div class="concept-block">
+        <h4>2. Two Laplacians, one family... Honestly, another headche</h4>
+        <p>The image Laplacian (∇²I, a second derivative) detects edges. The graph Laplacian is L = D − W, where W holds the edge weights and D is the diagonal matrix of each node's total weight. Both measure how much a value differs from its neighbours. Random walker uses the graph one.</p>
+        <p>Connection to the smoothness loss in Stage 3: the quantity xᵀLx equals Σ w<sub>ij</sub>(x<sub>i</sub> − x<sub>j</sub>)². That is a weighted version of "squared difference between neighbours", the same penalty as the displacement-field regulariser.</p>
+      </div>
+
+      <div class="concept-block">
+        <h4>3. Harmonic functions: why the answer is unique</h4>
+        <p>A function is harmonic when its value at each unlabeled node equals the weighted average of its neighbours' values. The random walker probabilities have exactly this property, with seed nodes held fixed as boundary conditions. This is a Dirichlet problem: with fixed boundary values, the harmonic solution exists and is unique. In practice you solve one sparse linear system, L<sub>U</sub>x = −Bᵀm, per label, where U is the unlabeled set and m encodes the seeds.</p>
+        <div class="math-note">Harmonic = every free pixel is the weighted mean of its neighbours. Seeds are the only thing pinning the solution.</div>
+      </div>
+
+      <div class="concept-block">
+        <h4>4. Seeds, erosion and dilation</h4>
+        <p>Seeds are hard constraints, so a wrong seed is not "slightly off", it is simply enforced. Morphology is the usual way to produce safe ones:</p>
+        <ul>
+          <li><strong>Erosion</strong> of a rough mask shrinks it, leaving only the confident interior, which is good for foreground seeds.</li>
+          <li><strong>Dilation</strong> grows a mask. The region outside a dilated mask is confidently background, which is good for background seeds.</li>
+          <li>The band between the eroded and dilated masks is the unlabeled zone where the walker decides.</li>
+        </ul>
+        <pre><code class="language-python">
+    from scipy import ndimage as ndi
+    fg_seed = ndi.binary_erosion(rough_mask, iterations=3)
+    bg_seed = ~ndi.binary_dilation(rough_mask, iterations=3)
+        </code></pre>
+      </div>
+
+      <div class="concept-block">
+        <h4>5. Distance transforms</h4>
+        <p>The Euclidean distance transform gives each pixel its distance to the nearest zero pixel. The signed version is positive inside a region and negative outside, so the zero level is the boundary itself. Uses: choosing seeds by how deep inside a region they sit, building soft shape priors, and as the representation behind level-set methods.</p>
+        <pre><code class="language-python">
+    inside  = ndi.distance_transform_edt(mask)
+    outside = ndi.distance_transform_edt(~mask)
+    signed  = inside - outside
+        </code></pre>
+      </div>
+
+      <div class="concept-block">
+        <h4>6. Edges and gradients as weights</h4>
+        <p>Gradient magnitude (Sobel, or derivative of Gaussian) is what turns "intensity" into "edge cost" in the weights. Two practical gotchas: normalise intensities first, because β is meaningless across differently scaled images, and smooth lightly before computing gradients, since noise creates fake edges that block the walker.</p>
+      </div>
+
+      <div class="concept-block">
+        <h4>7. SciPy vs scikit-image: who does what</h4>
+        <ul>
+          <li><strong>scipy.ndimage:</strong> erosion, dilation, distance transforms, filters.</li>
+          <li><strong>scipy.sparse.linalg:</strong> the sparse solvers behind the linear system.</li>
+          <li><strong>skimage.segmentation.random_walker:</strong> a ready-made implementation. Takes <code>labels</code> (0 = unlabeled, negative = ignored), <code>beta</code>, and a solver <code>mode</code> (bf, cg, cg_j, cg_mg). Good as a baseline before you write your own.</li>
+        </ul>
+      </div>
+
+      <div class="concept-block">
+        <h4>References</h4>
+        <ul>
+          <li>Grady L (2006). <em>Random walks for image segmentation.</em> IEEE TPAMI, 28(11):1768–1783.</li>
+          <li>Doyle PG, Snell JL (1984). <em>Random Walks and Electric Networks.</em> Mathematical Association of America.</li>
+          <li>scikit-image docs: <code>skimage.segmentation.random_walker</code></li>
+          <li>SciPy docs: <code>scipy.ndimage</code> (morphology, <code>distance_transform_edt</code>)</li>
+        </ul>
+      </div>
+  </div>
+
       <h2>Stage 3- Loss functions</h2>  
   
       <div class="concept-block">
