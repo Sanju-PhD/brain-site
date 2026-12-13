@@ -19,7 +19,12 @@ completely different brains without losing its mind in the process.
 - [Why segmenting brain MRIs is harder than my professor told me](https://sanju-phd.github.io/brain-site/)
 
 ## 📚 Papers I'm currently reading
-### 1. VoxelMorph: A Learning Framework for Deformable Medical Image Registration
+1. Unified framework by Ashburner
+
+## Have read: 
+1. VoxelMorph: A Learning Framework for Deformable Medical Image Registration
+2. Cabezas et al. (2011), A review of atlas-based segmentation for magnetic resonance brain images.
+
 
 ## 📧 Contact
 lathersanju97@gmail.com
