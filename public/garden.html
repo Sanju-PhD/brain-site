@@ -107,6 +107,26 @@
           </ul>
         </div>
       </div>
+
+      <div class="roadmap-stage">
+        <div class="stage-label">
+          <strong>Stage 5</strong>
+          <span>Papers</span>
+        </div>
+        <div class="stage-line"></div>
+        <div class="stage-content">
+          <h3>Foundational Papers</h3>
+          <ul class="resource-list">
+            <li>Cabezas et al. (2011), A review of atlas-based segmentation for magnetic resonance brain images. <span class="badge badge-pending">done</span></li>
+            <li>Ashburner & Friston (2005), Unified segmentation. <span class="badge badge-pending">ongoing</span></li>
+            <li>Iglesias & Sabuncu (2015), Multi-atlas segmentation of biomedical images: A survey. <span class="badge badge-pending">pending</span></li>
+            <li>Grady (2006), Random Walks for Image Segmentation. <span class="badge badge-pending">Done</span></li>
+            <li>Baillard, Hellier & Barillot (2001), Segmentation of brain 3D MR images using level sets and dense registration.<span class="badge badge-pending">pending</span></li>
+            <li>Reliable manual segmentation of the frontal, parietal, temporal, and occipital lobes on magnetic resonance images of healthy subjects. <span class="badge badge-pending">pending</span></li>
+            <li>Warfield, Zou & Wells (2004), Simultaneous truth and performance level estimation (STAPLE).<span class="badge badge-pending">pending</span></li>
+          </ul>
+        </div>
+      </div>
  
       <div class="roadmap-stage">
         <div class="stage-label">
@@ -341,8 +361,25 @@
       </div>
 
     <h2>Stage 4- Boundary losses</h2>
+    
+    <h2>Stage 5- Papers</h2>
+      1. Cabezas et al. (2011), A review of atlas-based segmentation for magnetic resonance brain images.
+      <ul> 
+        <li>This paper mainly focuses on the atlas-based segmentation methods for brain MRI images. The key idea is to use anatomical information from one or more labelled reference brain to guide segmentatiion of a new subject.</li>
 
-    <h2>Stage 5- Implementation</h2>
+        <li>It discusses the different types of atlases, including single-atlas and multi-atlas approaches. It start with atals containing anatomical labels. It registers atlas iamge to subject MRI, then apply the resulting spatial transformation to atlas labels. The transormed labels provide subect's segmentation. The highlight is that label propagation transfers only the atlas's labels. </li>
+        
+        <li> Mathematically, it it important to know what registration is optimizing? Some measure of image similarity, with regularization to keep the transformation smooth.</li>
+
+        <li>A typical saying goes for DSC is that even if the number looks good, it doesn't necessarily mean the segmentation is accurate. Other metrics such as Hausdorff distance, ASSD, surface distance and Jaccard index are also important to consider.</li>
+      </ul>
+      2. Ashburner & Friston (2005), Unified segmentation.
+      <ul>
+        <li>This paper proposes a unified framework for segmentation, <a href="https://docs.dipy.org/dev/examples_built/preprocessing/bias_correction_dwi.html">bias correction</a>, and spatial normalization of brain MRI images. It models the intensity distribution of different tissue classes using a Gaussian mixture model (GMM) and incorporates spatial priors to improve segmentation accuracy.</li>
+      </ul>
+
+    <h2>Practice- Implementation</h2>
+
     <div class="concept-block">
       <h4> 1. Orientation Warnings Aren't Always Bugs --- From FSL's desk</h4>
       <p>I once got scared by a warning that said "images have different 
