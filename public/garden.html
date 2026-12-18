@@ -120,6 +120,7 @@
             <li>Cabezas et al. (2011), A review of atlas-based segmentation for magnetic resonance brain images. <span class="badge badge-pending">done</span></li>
             <li>Ashburner & Friston (2005), Unified segmentation. <span class="badge badge-pending">ongoing</span></li>
             <li>Iglesias & Sabuncu (2015), Multi-atlas segmentation of biomedical images: A survey. <span class="badge badge-pending">pending</span></li>
+            <li>Whole Brain Segmentation: Neurotechnique Automated Labeling of Neuroanatomical Structures in the Human Brain. <span class="badge badge-pending">pending</span></li>
             <li>Grady (2006), Random Walks for Image Segmentation. <span class="badge badge-pending">Done</span></li>
             <li>Baillard, Hellier & Barillot (2001), Segmentation of brain 3D MR images using level sets and dense registration.<span class="badge badge-pending">pending</span></li>
             <li>Reliable manual segmentation of the frontal, parietal, temporal, and occipital lobes on magnetic resonance images of healthy subjects. <span class="badge badge-pending">pending</span></li>
@@ -376,8 +377,31 @@
       2. Ashburner & Friston (2005), Unified segmentation.
       <ul>
         <li>This paper proposes a unified framework for segmentation, <a href="https://docs.dipy.org/dev/examples_built/preprocessing/bias_correction_dwi.html">bias correction</a>, and spatial normalization of brain MRI images. It models the intensity distribution of different tissue classes using a Gaussian mixture model (GMM) and incorporates spatial priors to improve segmentation accuracy.</li>
+
+        <li>MR Images vary a great deal with different subjeccts, field strengths, scanners, sequencies -- so s model good for one set of data may not be appropriate for another.</li>
+
+        <li>Then a question popped up in my mind. How is it different from Grady 2005 approach? Grady has kept the mask put. But this guy is parameter alpha and its moving and deforming the mask. So, it is more flexible and can adapt to different subjects and imaging conditions.</li>
+
+        <li>Grady talked about solving the label probability at each pixel whereas Ash talks about deformation intensit classes and bias field.</li>
+
+        Neighbours played prominant role in Grady's approach. But here, it is not that much. It is more about the intensity distribution and the spatial priors.</li>
+      </ul>
+      3. Whole brain segmentation:Neurotechnique automated labeling of neuroanatomical structures in the human brain.
+      <ul>
+        <li>This paper mainly focuses on the automated labeling of neuroanatomical structures in the human brain. It proposes a method that combines multi-atlas segmentation with machine learning techniques to achieve accurate and robust segmentation results.</li>
+
+        <li>The method uses a set of manually labeled atlases as training data and learns a mapping between image features and anatomical labels. It then applies this learned mapping to segment new brain images.</li>
+
+        <li>It also discusses the challenges of inter-subject variability, partial volume effects, and noise in MRI images, and how the proposed method addresses these issues.</li>
       </ul>
 
+
+      4. Multi-Atlas segmentation of biomedical images: A survey. Iglesias & Sabuncu (2015)
+      <ul>
+        <li>Probabilistic atlas-based segmentation</li>
+        <li> parametric statistical models</li>
+        <li> majority voting</li> 
+      </ul>
     <h2>Practice- Implementation</h2>
 
     <div class="concept-block">
@@ -564,6 +588,8 @@
 
 <div class="open-question">
   <p>Should a boundary loss be applied to the image directly, to the displacement field, or to both? What happens to sharp boundaries during warping, and does the warp preserve them or blur them?</p>
+
+  <p>From Ashburner desk: What  moves a boundary when intensity can't?</p>
 </div>
 </body>
 </html>
